@@ -2935,13 +2935,26 @@ const isRatioCrossing = it => {
    tidiness the listing already announces on its face. */
 function originLocality(){
   const m = String((state.place && state.place.name) || '')
+    // a ZIP search can name the place "10021 · New York City, NY": the town is after the ZIP
+    .replace(/^\s*\d{5}(?:-\d{4})?\s*[·\-–—:]?\s*/, '')
     .match(/^\s*([^,]+),\s*([A-Za-z]{2})\s*$/);
   return m ? `${m[1].trim()}, ${m[2].toUpperCase()}` : '';
+}
+/* The same town as the place name gives it and as addresses spell it. Zippopotam
+   and the gazetteers call Manhattan "New York City"; its postal addresses say
+   "New York, NY". Without this, browsing 10021 set every Manhattan result aside
+   as "another town" and the list came up empty. */
+const TOWN_ALIASES = { 'new york city': 'new york', 'city of new york': 'new york', 'manhattan': 'new york' };
+function sameTownKey(loc){
+  const m = String(loc).toLowerCase().match(/^(.*?),\s*([a-z]{2})$/);
+  if(!m) return String(loc).toLowerCase();
+  const town = m[1].trim();
+  return `${TOWN_ALIASES[town] || town}, ${m[2]}`;
 }
 const isOtherTown = it => {
   if(it.demo) return false;
   const home = originLocality(), loc = localityOf(it);
-  return !!home && !!loc && home.toLowerCase() !== loc.toLowerCase();
+  return !!home && !!loc && sameTownKey(home) !== sameTownKey(loc);
 };
 const isCrossing = it => isRatioCrossing(it) || isOtherTown(it);
 
@@ -2994,7 +3007,7 @@ function crossingRowHTML(crossings){
     .map(t=>t.replace(/,\s*[A-Z]{2}$/, ''));
   const where = towns.length <= 2 ? towns.join(' and ')
               : `${towns[0]} and ${towns.length - 1} other places`;
-  const on = state.hideCrossings !== false;
+  const on = state.hideCrossings === true;
   const home = originLocality().replace(/,\s*[A-Z]{2}$/, '');
   const label = home ? `Only ${home}` : 'Skip other towns';
   const routed = crossings.some(isRatioCrossing);
@@ -3057,7 +3070,7 @@ function drawPOIs(kind){
      filters — a chip offering "+57 in New York" has to mean 57 things you
      would otherwise be looking at right now. */
   const crossings = items.filter(isCrossing);
-  if(crossings.length && state.hideCrossings !== false)
+  if(crossings.length && state.hideCrossings === true)
     items = items.filter(i=>!isCrossing(i));
   /* The test listing exists to be found and called. Sorted honestly by distance
      it lands 27th of 49 — a town centroid is typically miles from any one place,
@@ -3087,7 +3100,7 @@ function drawPOIs(kind){
   if(state.poiFilter) active.push(state.poiFilter);
   if(state.poiSearch) active.push(`“${state.poiSearch}”`);
   if(state.poiOpenOnly) active.push('Open now');
-  if(crossings.length && state.hideCrossings !== false)
+  if(crossings.length && state.hideCrossings === true)
     active.push(originLocality() ? `Only ${originLocality().replace(/,\s*[A-Z]{2}$/, '')}` : 'This town only');
 
   let html = `
@@ -3137,7 +3150,7 @@ function drawPOIs(kind){
      page would throw away their place. Changing a filter is different: that is
      a new list and it starts at the top. The signature tells the two apart. */
   const sig = [kind, state.radiusM, state.poiFilter, state.poiSearch,
-               state.poiOpenOnly, state.poiSort, state.hideCrossings !== false].join('|');
+               state.poiOpenOnly, state.poiSort, state.hideCrossings === true].join('|');
   if(sig !== state._poiSig){
     state._poiSig = sig;
     state.poiShown = POI_PAGE;
@@ -3182,7 +3195,7 @@ function drawPOIs(kind){
   if(onB) onB.addEventListener('click', ()=>{ state.poiOpenOnly = !state.poiOpenOnly; drawPOIs(kind); });
   const xB = contentEl.querySelector('.crossbtn');
   if(xB) xB.addEventListener('click', ()=>{
-    state.hideCrossings = state.hideCrossings === false;   // default is hide
+    state.hideCrossings = state.hideCrossings !== true;    // default is show
     drawPOIs(kind);
   });
   contentEl.querySelectorAll('.sortrow button').forEach(b=>
