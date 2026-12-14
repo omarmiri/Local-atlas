@@ -3136,7 +3136,7 @@ function drawPOIs(kind){
       (it.website ? ` · <a href="${esc(it.website)}" target="_blank" rel="noopener">Website</a>` : '')));
 
   const cardHTML = (it, i) => `
-      <details class="poi">
+      <details class="poi" data-lat="${it.lat}" data-lon="${it.lon}">
         <summary>
           <div><div class="nm">${esc(it.name)}${ratingPill(it)}</div><div class="kind">${esc(it.kind)}${openBadge(it)}${demoBadge(it)}</div></div>
           <div class="dist">${it.dist.toFixed(1)} mi</div>
